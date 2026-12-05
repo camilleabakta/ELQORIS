@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elqoris.local/schemas/normalized-alert.json",
+  "title": "ELQORIS Normalized Alert",
+  "description": "Format d'alerte normalisé issu de Wazuh ou Suricata",
+  "type": "object",
+  "required": [
+    "source",
+    "horodatage",
+    "ressource_concernee",
+    "type_evenement",
+    "criticite",
+    "donnees_brutes"
+  ],
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": ["wazuh", "suricata"],
+      "description": "Sonde émettrice de l'alerte"
+    },
+    "horodatage": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Date/heure ISO-8601 UTC de l'événement"
+    },
+    "ressource_concernee": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "Hôte, IP, instance cloud ou service ciblé (ex: srv-prod-01, 10.0.4.12)"
+    },
+    "type_evenement": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Catégorie normalisée (ex: ssh_brute_force, port_scan, c2_communication, malware_detected)"
+    },
+    "criticite": {
+      "type": "string",
+      "enum": ["critique", "haute", "moyenne", "faible", "info"],
+      "description": "Criticité normalisée de l'alerte"
+    },
+    "donnees_brutes": {
+      "type": "object",
+      "description": "Payload brut complet renvoyé par Wazuh ou Suricata",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}

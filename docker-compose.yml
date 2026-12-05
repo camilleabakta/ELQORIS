@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: elqoris-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-elqoris}
+      POSTGRES_USER: ${POSTGRES_USER:-elqoris}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-elqoris_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-elqoris} -d ${POSTGRES_DB:-elqoris}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: elqoris-backend:latest
+    container_name: elqoris-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-elqoris}:${POSTGRES_PASSWORD:-elqoris_dev_password}@postgres:5432/${POSTGRES_DB:-elqoris}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production-elqoris-secret-key-32chars}
+      INGEST_API_KEY: ${INGEST_API_KEY:-elqoris-ingest-key}
+      SHUFFLE_MODE: ${SHUFFLE_MODE:-mock}
+      SHUFFLE_BASE_URL: ${SHUFFLE_BASE_URL:-http://shuffle:5001}
+      SHUFFLE_API_KEY: ${SHUFFLE_API_KEY:-}
+      SHUFFLE_WEBHOOK_SECRET: ${SHUFFLE_WEBHOOK_SECRET:-elqoris-shuffle-webhook-secret}
+      CORRELATION_WINDOW_MINUTES: ${CORRELATION_WINDOW_MINUTES:-30}
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      RUN_MIGRATIONS: "true"
+      SEED_ON_STARTUP: "true"
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # Emplacements préparés pour Personne 2 (Frontend + Module IA)
+  # frontend:
+  #   build: ./frontend
+  #   container_name: elqoris-frontend
+  #   ports:
+  #     - "5173:5173"
+  #   depends_on:
+  #     backend:
+  #       condition: service_healthy
+  #
+  # ai:
+  #   build: ./ai
+  #   container_name: elqoris-ai
+  #   ports:
+  #     - "8001:8001"
+
+volumes:
+  postgres_data:
