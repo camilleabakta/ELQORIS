@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body { @apply bg-bg font-sans text-fg antialiased; }
+  h1, h2, h3 { @apply font-display; }
+
+  /* contour contrasté + halo citron (accent non textuel) : visible sur fond sombre comme clair */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--signal) 65%, transparent);
+  }
+}
+
+@layer components {
+  /* skeleton : le reflet se déplace par transform uniquement */
+  .skeleton { @apply relative overflow-hidden rounded bg-line; }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 10%, transparent), transparent);
+    transform: translateX(-100%);
+    animation: shimmer 1.4s var(--ease-out) infinite;
+  }
+}
+
+@layer components {
+  /* landing : coupe diagonale du monogramme (éléments non interactifs : le clip masquerait le focus) */
+  .cut { clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%); }
+  .cut-sm { clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+  /* texte secondaire : mélange texte/fond, AA dans les deux thèmes */
+  .lp-2 { color: color-mix(in srgb, var(--text) 78%, var(--bg)); }
+}
+/* Fond de la landing : graphite du logo (#252A24), c'est-à-dire le --bg sombre du token, donc aucune surcharge.
+   RETOUR ARRIÈRE : décommenter la ligne ci-dessous (ancien « graphite profond », ≈ #121310). */
+/* .lp-root, .lp-root [data-theme="dark"] { --bg: color-mix(in srgb, var(--panel) 36%, black); } */
+
+@layer components {
+  /* sections ivoire : espacement vertical */
+  .slant { padding-block: 6rem; }
+  .grid-bg {
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--border) 55%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--border) 55%, transparent) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 70% 80% at 70% 40%, #000 30%, transparent 75%);
+  }
+  .lift { filter: drop-shadow(0 28px 36px color-mix(in srgb, black 38%, transparent)); }
+}
+/* bande de technologies : deux copies côte à côte, défilement d'une demi-largeur */
+@keyframes marquee { to { transform: translateX(-50%); } }
+.marquee { animation: marquee 42s linear infinite; }
+.marquee-rev { animation-direction: reverse; animation-duration: 55s; }
+.marquee-wrap:hover .marquee, .marquee-wrap:focus-within .marquee { animation-play-state: paused; }
+/* étiquettes en orbite 3D : position et profondeur pilotées par la scène (three-scenes.tsx) ; ici seulement la pulsation orange */
+@keyframes tag-pulse {
+  0%, 100% { border-color: color-mix(in srgb, var(--accent) 40%, transparent); box-shadow: 0 0 0 transparent; }
+  50% { border-color: var(--accent); box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent); }
+}
+.tag { animation: tag-pulse 3.2s ease-in-out infinite; }
+/* texte atténué des titres (contraste ≥ 4.5:1 sur fond sombre, ≥ 3:1 en grand corps sur ivoire) */
+.lp-dim { color: color-mix(in srgb, var(--text) 62%, var(--bg)); }
+
+/* cube filaire 3D (CSS pur, transform uniquement) */
+.cube-scene { perspective: 1400px; }
+.cube { position: relative; width: var(--s); height: var(--s); transform-style: preserve-3d; animation: spin3d 32s linear infinite; }
+.cube-in { --s: 42%; position: absolute; left: 29%; top: 29%; width: var(--s); height: var(--s); transform-style: preserve-3d; animation: spin3d-r 20s linear infinite; }
+.face { position: absolute; inset: 0; border: 3px solid color-mix(in srgb, var(--signal) 75%, transparent); background: color-mix(in srgb, var(--signal) 5%, transparent); }
+.cube-in .face { border-width: 2px; border-color: color-mix(in srgb, var(--accent) 80%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.f1 { transform: translateZ(calc(var(--s) / 2)); }
+.f2 { transform: rotateY(90deg) translateZ(calc(var(--s) / 2)); }
+.f3 { transform: rotateY(180deg) translateZ(calc(var(--s) / 2)); }
+.f4 { transform: rotateY(-90deg) translateZ(calc(var(--s) / 2)); }
+.f5 { transform: rotateX(90deg) translateZ(calc(var(--s) / 2)); }
+.f6 { transform: rotateX(-90deg) translateZ(calc(var(--s) / 2)); }
+@keyframes spin3d { from { transform: rotateX(-24deg) rotateY(20deg); } to { transform: rotateX(-24deg) rotateY(380deg); } }
+@keyframes spin3d-r { from { transform: rotateX(18deg) rotateY(0deg); } to { transform: rotateX(18deg) rotateY(-360deg); } }
+.core { background: radial-gradient(closest-side, color-mix(in srgb, var(--signal) 55%, transparent), color-mix(in srgb, var(--accent) 20%, transparent) 55%, transparent); }
+@media (prefers-reduced-motion: reduce) { .tag, .cube, .cube-in { animation: none; } .cube { transform: rotateX(-24deg) rotateY(30deg); } .marquee { animation: none; flex-wrap: wrap; width: auto; } }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+@keyframes shimmer { to { transform: translateX(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; }
+}

@@ -1,0 +1,71 @@
+/* ELQORIS design tokens. Dark = opérationnel (défaut), light = analyse dense.
+   Règle : le citron (--brand) = marque + interactif ; --signal (citron) = accent NON textuel
+   (liseré, anneau, série de graphe). Le citron ne code JAMAIS une sévérité. */
+
+:root,
+[data-theme="dark"] {
+  --bg: #252A24;
+  --panel: #2E332C;
+  --border: #3A4038;
+  --text: #F1EEE5;
+  --text-2: #A3AB9E;
+
+  --brand: #C6E75A;
+  --on-brand: #252A24;
+  --focus: #C6E75A;
+  --accent: #E66B45;
+
+  /* variantes -text : chiffres/texte colorés sur fond sombre (AA) */
+  --sev-critical-text: #F0A3A2;
+  --sev-high-text: #F3B09C;
+  --sev-medium-text: #F2CB82;
+  --sev-low-text: #9CC4EE;
+  --sev-info-text: #A3AB9E;
+  --sev-resolved-text: #8FD6B6;
+}
+
+[data-theme="light"] {
+  --bg: #F5F3EC;
+  --panel: #FFFFFF;
+  --border: #E0DED3;
+  --text: #252A24;
+  --text-2: #6E7268;
+
+  /* citron illisible sur blanc : l'interactif passe au graphite */
+  --brand: #252A24;
+  --on-brand: #C6E75A;
+  --focus: #252A24;
+  --accent: #E66B45;
+
+  --sev-critical-text: #A12A25;
+  --sev-high-text: #A8431F;
+  --sev-medium-text: #8A5A00;
+  --sev-low-text: #1F5FA8;
+  --sev-info-text: #6E7268;
+  --sev-resolved-text: #1F7A56;
+}
+
+:root {
+  --signal: #C6E75A; /* citron, accent non textuel dans les deux thèmes */
+
+  /* sévérité : pleines pour pastilles/formes, indépendantes de la marque et du thème */
+  --sev-critical: #E2504A;
+  --sev-high: #E66B45;
+  --sev-medium: #E6A52E;
+  --sev-low: #3E86D6;
+  --sev-info: #6E7268;
+  --sev-resolved: #3FA87A;
+
+  --font-display: "Chakra Petch", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+  --dur-slow: 240ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; }
+}

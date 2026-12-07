@@ -1,0 +1,77 @@
+/* Rapport d'incident : écran, impression et export HTML autonome (même feuille).
+   Uniquement des variables de tokens.css (thème clair). Lisible en N&B : formes et libellés, jamais la couleur seule. */
+
+.report {
+  --rule: color-mix(in srgb, var(--text) 35%, transparent);
+  --rule-soft: color-mix(in srgb, var(--text) 15%, transparent);
+  box-sizing: border-box;
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 40px 44px;
+}
+.report *, .report *::before, .report *::after { box-sizing: border-box; }
+
+.report .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+.report-brand { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid var(--text); }
+.report-logo { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 20px; font-weight: 600; letter-spacing: .04em; }
+.report-kind { font-size: 13px; color: var(--text-2); }
+
+.report h1 { font-family: var(--font-display); font-size: 26px; line-height: 1.2; font-weight: 600; margin: 22px 0 6px; max-width: 34em; }
+.report h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+.report-id { font-family: var(--font-mono); font-size: 13px; color: var(--text-2); }
+
+.report section { margin-top: 28px; }
+
+.report-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 32px; margin: 18px 0 0; }
+.report-meta div { border-top: 1px solid var(--rule-soft); padding-top: 6px; }
+.report-meta dt { font-size: 12px; color: var(--text-2); }
+.report-meta dd { margin: 2px 0 0; font-weight: 500; }
+.report-meta .mono, .report .mono { font-family: var(--font-mono); font-size: 12.5px; font-weight: 400; }
+
+.report-mark { display: inline-flex; align-items: center; gap: 6px; }
+.report-mark svg { flex: none; }
+
+.report p { margin: 0 0 8px; max-width: 46em; }
+.report-score { display: flex; align-items: center; gap: 18px; margin-bottom: 10px; }
+.report-score strong { font-family: var(--font-display); font-size: 34px; line-height: 1; font-weight: 600; }
+.report-muted { color: var(--text-2); }
+
+.report table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.report th { text-align: left; font-weight: 600; padding: 6px 8px; border-bottom: 1.5px solid var(--text); }
+.report td { padding: 6px 8px; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+.report td.num, .report th.num { text-align: right; }
+
+.report-timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--rule); }
+.report-timeline li { position: relative; padding: 0 0 10px 14px; }
+.report-timeline li::before { content: ""; position: absolute; left: -22px; top: 6px; width: 10px; height: 10px; border: 2px solid var(--text); border-radius: 50%; background: var(--panel); }
+.report-timeline li.is-action::before { background: var(--text); }
+.report-timeline time { font-family: var(--font-mono); font-size: 12px; color: var(--text-2); }
+
+.report-running { display: none; }
+
+/* ---- écran (aperçu) ---- */
+@media screen {
+  .report-sheet { max-width: 210mm; margin: 0 auto; border: 1px solid var(--border); border-radius: 8px; }
+}
+
+/* ---- impression : A4, en-tête et pied répétés, sauts de page propres ---- */
+@page { size: A4; margin: 20mm 14mm 18mm; @bottom-right { content: "Page " counter(page) " / " counter(pages); font-size: 9pt; } }
+
+@media print {
+  html, body { background: var(--panel); }
+  .no-print { display: none !important; }
+  .report { padding: 0; font-size: 10pt; background: transparent; }
+  .report h1 { font-size: 20pt; }
+  .report h2 { font-size: 13pt; break-after: avoid; }
+  .report table { font-size: 9pt; }
+  .report thead { display: table-header-group; }
+  .report tr, .report li, .report-meta div { break-inside: avoid; }
+  .report section { break-inside: auto; }
+  .report-running { display: flex; position: fixed; left: 0; right: 0; justify-content: space-between; font-size: 8.5pt; color: var(--text-2); }
+  .report-running--head { top: -13mm; padding-bottom: 2mm; border-bottom: 1px solid var(--rule); }
+  .report-running--foot { bottom: -13mm; padding-top: 2mm; border-top: 1px solid var(--rule); }
+}

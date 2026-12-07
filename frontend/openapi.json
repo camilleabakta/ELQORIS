@@ -1,0 +1,1134 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ELQORIS API (BROUILLON phase 0)",
+    "version": "0.0.2",
+    "description": "Contrat provisoire côté frontend. Les endpoints /incidents/{id}, /alerts, /audit et /actions décrivent la forme ATTENDUE par F4 : à CONFIRMER avec le backend (phase 0), non figés. Le backend reste propriétaire de la machine d'états : le front n'affiche que `allowed_actions`. Les erreurs (404 incident inconnu, 409 action non autorisée) ne sont pas typées ici : le front lit le statut HTTP."
+  },
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "operationId": "login",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Connexion. Renvoie un JWT et l'utilisateur (401 si identifiants invalides). À CONFIRMER avec le backend.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session ouverte",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "operationId": "getCurrentUser",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Utilisateur du JWT courant (401 si absent ou expiré). À CONFIRMER avec le backend.",
+        "responses": {
+          "200": {
+            "description": "Utilisateur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard/stats": {
+      "get": {
+        "operationId": "getDashboardStats",
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "Statistiques de supervision. Tous les agrégats portent sur les incidents détectés dans la fenêtre `days`. À CONFIRMER avec le backend.",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                14,
+                30
+              ],
+              "default": 14
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Statistiques",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardStats"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/approvals": {
+      "get": {
+        "operationId": "listApprovals",
+        "tags": [
+          "approvals"
+        ],
+        "summary": "Demandes d'approbation en attente (visibles par admin et analyste). À CONFIRMER avec le backend.",
+        "responses": {
+          "200": {
+            "description": "Demandes en attente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApprovalRequest"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/approvals/{approval_id}/decision": {
+      "post": {
+        "operationId": "decideApproval",
+        "tags": [
+          "approvals"
+        ],
+        "summary": "Approuver ou refuser une demande. 403 si le rôle ne le permet pas, 409 si déjà traitée. À CONFIRMER avec le backend. Renvoie la demande et l'incident dans leur nouvel état.",
+        "parameters": [
+          {
+            "name": "approval_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "APR-2041"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Décision enregistrée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalDecisionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents": {
+      "get": {
+        "operationId": "listIncidents",
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Liste paginée des incidents",
+        "parameters": [
+          {
+            "name": "severity",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Severity"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/IncidentStatus"
+            }
+          },
+          {
+            "name": "resource",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Ressource exacte (hôte, IP, compte). À CONFIRMER avec le backend."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "severity",
+                "anomaly_score",
+                "created_at"
+              ],
+              "default": "created_at"
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "desc"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page d'incidents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents/{incident_id}": {
+      "get": {
+        "operationId": "getIncident",
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Détail d'un incident (404 si inconnu)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IncidentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Incident",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents/{incident_id}/alerts": {
+      "get": {
+        "operationId": "listIncidentAlerts",
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Alertes liées à l'incident",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IncidentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Alertes normalisées",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Alert"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents/{incident_id}/audit": {
+      "get": {
+        "operationId": "listIncidentAudit",
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Journal d'audit de l'incident (qui, quoi, quand, résultat)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IncidentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entrées d'audit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditEntry"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents/{incident_id}/actions": {
+      "post": {
+        "operationId": "performIncidentAction",
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Demande une transition. Renvoie l'incident dans son nouvel état (409 si non autorisée)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IncidentId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentActionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Incident mis à jour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Ferme la session (efface le cookie httpOnly en mode cookie ; sans effet en mode bearer). À CONFIRMER avec le backend.",
+        "responses": {
+          "204": {
+            "description": "Session fermée"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "IncidentId": {
+        "name": "incident_id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "example": "INC-2041"
+      }
+    },
+    "schemas": {
+      "SeverityCount": {
+        "type": "object",
+        "required": [
+          "severity",
+          "count"
+        ],
+        "properties": {
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "StatusCount": {
+        "type": "object",
+        "required": [
+          "status",
+          "count"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/IncidentStatus"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "DailyCount": {
+        "type": "object",
+        "required": [
+          "date",
+          "count"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "ResourceCount": {
+        "type": "object",
+        "required": [
+          "resource",
+          "count"
+        ],
+        "properties": {
+          "resource": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      },
+      "DashboardTotals": {
+        "type": "object",
+        "required": [
+          "open",
+          "critical",
+          "pending_approval",
+          "mttr_minutes",
+          "avg_anomaly_score"
+        ],
+        "properties": {
+          "open": {
+            "type": "integer",
+            "description": "Incidents ni résolus ni clos"
+          },
+          "critical": {
+            "type": "integer",
+            "description": "Incidents critiques encore ouverts"
+          },
+          "pending_approval": {
+            "type": "integer"
+          },
+          "mttr_minutes": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Délai moyen de résolution, null si aucun incident résolu"
+          },
+          "avg_anomaly_score": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Moyenne sur les incidents ouverts"
+          }
+        }
+      },
+      "DashboardStats": {
+        "type": "object",
+        "required": [
+          "days",
+          "totals",
+          "by_severity",
+          "by_status",
+          "timeline",
+          "top_resources",
+          "recent"
+        ],
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/DashboardTotals"
+          },
+          "by_severity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeverityCount"
+            }
+          },
+          "by_status": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatusCount"
+            }
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyCount"
+            },
+            "description": "Un point par jour de la fenêtre, y compris les jours à 0"
+          },
+          "top_resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResourceCount"
+            }
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Incident"
+            }
+          }
+        }
+      },
+      "RiskLevel": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "ApprovalStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "approved",
+          "refused"
+        ]
+      },
+      "ApprovalDecision": {
+        "type": "string",
+        "enum": [
+          "approve",
+          "refuse"
+        ]
+      },
+      "ApprovalRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "target",
+          "incident_id",
+          "incident_title",
+          "severity",
+          "risk_level",
+          "requested_by",
+          "requested_at",
+          "anomaly_score",
+          "status",
+          "anomaly_band"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "APR-2041"
+          },
+          "action": {
+            "type": "string",
+            "description": "Action de réponse demandée",
+            "example": "Isoler l'hôte du réseau"
+          },
+          "target": {
+            "type": "string",
+            "description": "Cible ou ressource visée"
+          },
+          "incident_id": {
+            "type": "string"
+          },
+          "incident_title": {
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "risk_level": {
+            "$ref": "#/components/schemas/RiskLevel"
+          },
+          "requested_by": {
+            "type": "string"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "anomaly_score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApprovalStatus"
+          },
+          "justification": {
+            "type": "string",
+            "nullable": true,
+            "description": "Renseignée une fois la demande traitée"
+          },
+          "anomaly_band": {
+            "$ref": "#/components/schemas/AnomalyBand"
+          }
+        }
+      },
+      "ApprovalDecisionRequest": {
+        "type": "object",
+        "required": [
+          "decision",
+          "justification"
+        ],
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/ApprovalDecision"
+          },
+          "justification": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Obligatoire, pour approuver comme pour refuser"
+          }
+        }
+      },
+      "ApprovalDecisionResult": {
+        "type": "object",
+        "required": [
+          "approval",
+          "incident"
+        ],
+        "properties": {
+          "approval": {
+            "$ref": "#/components/schemas/ApprovalRequest"
+          },
+          "incident": {
+            "$ref": "#/components/schemas/Incident",
+            "description": "Le statut est celui calculé par le backend"
+          }
+        }
+      },
+      "UserRole": {
+        "type": "string",
+        "enum": [
+          "admin",
+          "analyst"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "required": [
+          "username",
+          "display_name",
+          "role"
+        ],
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": [
+          "access_token",
+          "token_type",
+          "user"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "JWT"
+          },
+          "token_type": {
+            "type": "string",
+            "enum": [
+              "bearer"
+            ]
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "Severity": {
+        "type": "string",
+        "enum": [
+          "critical",
+          "high",
+          "medium",
+          "low",
+          "info"
+        ]
+      },
+      "IncidentStatus": {
+        "type": "string",
+        "enum": [
+          "new",
+          "qualified",
+          "pending_approval",
+          "in_progress",
+          "resolved",
+          "closed"
+        ]
+      },
+      "AlertSource": {
+        "type": "string",
+        "enum": [
+          "wazuh",
+          "suricata"
+        ]
+      },
+      "IncidentActionType": {
+        "type": "string",
+        "enum": [
+          "qualify",
+          "assign",
+          "launch_response",
+          "resolve",
+          "close"
+        ]
+      },
+      "Incident": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "severity",
+          "status",
+          "source",
+          "resource",
+          "anomaly_score",
+          "alert_count",
+          "created_at",
+          "anomaly_band"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "INC-2041"
+          },
+          "title": {
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IncidentStatus"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AlertSource"
+          },
+          "resource": {
+            "type": "string",
+            "description": "Ressource concernée (hôte, IP, compte)"
+          },
+          "anomaly_score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Score d'anomalie de l'incident. Champ IA, À CONFIRMER avec le backend (le calcul est fait par le service IA)."
+          },
+          "alert_count": {
+            "type": "integer"
+          },
+          "assignee": {
+            "type": "string",
+            "nullable": true
+          },
+          "mitre_techniques": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "T1219"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "anomaly_band": {
+            "$ref": "#/components/schemas/AnomalyBand"
+          }
+        }
+      },
+      "AllowedAction": {
+        "type": "object",
+        "required": [
+          "action",
+          "requires_approval"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/IncidentActionType"
+          },
+          "requires_approval": {
+            "type": "boolean",
+            "description": "L'action passera par le circuit d'approbation"
+          }
+        }
+      },
+      "AnomalyFactor": {
+        "type": "object",
+        "required": [
+          "label",
+          "contribution"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "contribution": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Poids du facteur dans le score, en %. Champ IA, À CONFIRMER avec le backend (le calcul est fait par le service IA)."
+          }
+        }
+      },
+      "Ioc": {
+        "type": "object",
+        "required": [
+          "type",
+          "value"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "ip",
+              "domain",
+              "sha256"
+            ]
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      },
+      "ResourceContext": {
+        "type": "object",
+        "required": [
+          "host",
+          "iocs"
+        ],
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string",
+            "nullable": true
+          },
+          "os": {
+            "type": "string",
+            "nullable": true
+          },
+          "user": {
+            "type": "string",
+            "nullable": true
+          },
+          "iocs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ioc"
+            }
+          }
+        }
+      },
+      "TimelineEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "timestamp",
+          "title",
+          "kind"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "alert",
+              "system",
+              "analyst"
+            ]
+          },
+          "actor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "IncidentDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Incident"
+          },
+          {
+            "type": "object",
+            "required": [
+              "allowed_actions",
+              "assignable_to",
+              "anomaly_factors",
+              "resource_context",
+              "timeline",
+              "anomaly_explanation"
+            ],
+            "properties": {
+              "allowed_actions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AllowedAction"
+                }
+              },
+              "assignable_to": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "anomaly_factors": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AnomalyFactor"
+                }
+              },
+              "resource_context": {
+                "$ref": "#/components/schemas/ResourceContext"
+              },
+              "timeline": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TimelineEvent"
+                }
+              },
+              "anomaly_explanation": {
+                "type": "string",
+                "description": "Courte explication du score (pourquoi ce score). Champ IA, À CONFIRMER avec le backend (le calcul est fait par le service IA)."
+              }
+            }
+          }
+        ]
+      },
+      "IncidentActionRequest": {
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/IncidentActionType"
+          },
+          "assignee": {
+            "type": "string",
+            "description": "Requis pour l'action assign"
+          }
+        }
+      },
+      "Alert": {
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "timestamp",
+          "event_type",
+          "severity",
+          "resource",
+          "anomaly_band",
+          "anomaly_score"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/AlertSource"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "event_type": {
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "resource": {
+            "type": "string"
+          },
+          "anomaly_band": {
+            "$ref": "#/components/schemas/AnomalyBand"
+          },
+          "anomaly_score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Score d'anomalie de l'alerte. Champ IA, À CONFIRMER avec le backend (le calcul est fait par le service IA)."
+          }
+        }
+      },
+      "AuditEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "actor",
+          "action",
+          "timestamp",
+          "result"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string",
+            "description": "Utilisateur ou composant (ex. moteur de corrélation)"
+          },
+          "action": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "success",
+              "failure",
+              "pending"
+            ]
+          }
+        }
+      },
+      "IncidentPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Incident"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "page_size": {
+            "type": "integer"
+          }
+        }
+      },
+      "AnomalyBand": {
+        "type": "string",
+        "enum": [
+          "low",
+          "moderate",
+          "high"
+        ],
+        "description": "Bande d'anomalie, décidée par le backend à partir du score. Distincte de la criticité. Champ IA, À CONFIRMER avec le backend (le calcul est fait par le service IA)."
+      }
+    }
+  }
+}

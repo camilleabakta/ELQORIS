@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>ELQORIS — Plateforme SOC centralisée</title>
+    <meta name="description" content="ELQORIS centralise détection, analyse, orchestration et réponse aux incidents de sécurité, en Cloud ou on-premise, avec approbation et audit complets." />
+    <script>
+      // thème appliqué avant le premier rendu, évite le flash
+      try { document.documentElement.dataset.theme = localStorage.getItem("elq_theme") || "dark"; } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
