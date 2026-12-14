@@ -40,6 +40,8 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
       RUN_MIGRATIONS: "true"
       SEED_ON_STARTUP: "true"
+      # Alertes de démonstration (idempotent) pour que l'interface ne soit pas vide au premier lancement
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
     ports:
       - "8000:8000"
     healthcheck:
@@ -49,16 +51,32 @@ services:
       retries: 5
       start_period: 15s
 
-  # Emplacements préparés pour Personne 2 (Frontend + Module IA)
-  # frontend:
-  #   build: ./frontend
-  #   container_name: elqoris-frontend
-  #   ports:
-  #     - "5173:5173"
-  #   depends_on:
-  #     backend:
-  #       condition: service_healthy
-  #
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # false = interface branchée sur l'API réelle ; true = données simulées (MSW).
+        # Valeur figée au build : après changement, relancer `docker compose up -d --build frontend`.
+        VITE_USE_MOCK: ${FRONTEND_USE_MOCK:-false}
+        VITE_API_URL: /api
+        VITE_AUTH_MODE: bearer
+    image: elqoris-frontend:latest
+    container_name: elqoris-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  # Emplacement préparé pour le module IA (dossier ./ai pour l'instant sans service)
   # ai:
   #   build: ./ai
   #   container_name: elqoris-ai

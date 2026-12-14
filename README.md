@@ -30,7 +30,7 @@ elqoris/
 - **Linux** : Docker Engine + plugin `docker compose` (`sudo apt install docker.io docker-compose-v2`).
 - **Windows** : [Docker Desktop](https://www.docker.com/products/docker-desktop/) avec le backend **WSL 2** activé.
 
-### 1.1 Lancer la pile complète (`PostgreSQL` + `Backend`)
+### 1.1 Lancer la pile complète (`PostgreSQL` + `Backend` + `Frontend`)
 
 Depuis la racine `elqoris/` (identique sous Bash Linux et PowerShell Windows) :
 
@@ -39,6 +39,31 @@ docker compose up -d --build
 ```
 
 Le conteneur `elqoris-backend` attend que `elqoris-postgres` soit sain (`healthy`), applique automatiquement les migrations (`alembic upgrade head`), injecte les données initiales (`python -m app.seed`) et démarre Uvicorn sur le port `8000`.
+Le conteneur `elqoris-frontend` (nginx) démarre ensuite, une fois le backend `healthy`.
+
+| Service | URL | Remarque |
+|---|---|---|
+| Interface web | http://localhost:3000 | port modifiable avec `FRONTEND_PORT` |
+| API + Swagger | http://localhost:8000/docs | API métier `/api/v1` et vue interface `/api/ui` |
+| API via l'interface | http://localhost:3000/api/... | nginx redirige `/api/<chemin>` vers `/api/ui/<chemin>` du backend |
+
+Comptes créés par le seed : `admin@elqoris.io` / `AdminPassword123!` et `analyste@elqoris.io` / `AnalystPassword123!` (à changer hors développement). On peut se connecter avec le nom d'utilisateur (`admin`, `analyste`) ou l'e-mail.
+
+Au premier démarrage, `SEED_DEMO_DATA=true` injecte 10 incidents de démonstration via le vrai moteur de corrélation et de politiques (un est en attente d'approbation, un autre déjà en cours de remédiation). L'opération est idempotente : rien n'est ajouté si la base contient déjà des incidents.
+
+**Deux vues d'API, un seul métier.**
+- `/api/v1` est l'API métier de référence (noms et valeurs en français).
+- `/api/ui` est la vue consommée par l'interface (`frontend/openapi.json` : champs et valeurs en anglais, pagination, `allowed_actions`, tableau de bord agrégé). Elle réutilise les mêmes services (transitions, approbation, Shuffle, audit) et ne duplique aucune règle. Les tests `T09` valident chaque réponse contre le contrat du frontend.
+
+**Mode de l'interface.** Par défaut, l'interface est branchée sur l'API réelle. Pour l'exécuter sur des données simulées (MSW, sans backend) :
+
+```bash
+FRONTEND_USE_MOCK=true docker compose up -d --build frontend
+```
+
+La valeur est figée au build ; elle peut aussi être placée dans un fichier `.env` (voir `.env.example`).
+
+Limites connues de la vue interface : le score d'anomalie vaut 0 tant que le service IA (`AI_SERVICE_URL`) n'est pas configuré, et `anomaly_factors` reste vide (le service IA ne fournit pas encore le détail des facteurs). Si aucune politique de réponse ne s'applique à un incident qualifié, l'interface propose « Résoudre » plutôt que « Lancer la réponse ».
 
 Vérifier l'état et les logs :
 

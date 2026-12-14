@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     APP_NAME: str = "ELQORIS Core API"
     APP_VERSION: str = "1.0.0"
     API_V1_PREFIX: str = "/api/v1"
+    # Vue de l'API adaptée au contrat de l'interface web (frontend/openapi.json)
+    API_UI_PREFIX: str = "/api/ui"
     DEBUG: bool = False
 
     # Base de données

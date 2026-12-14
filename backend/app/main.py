@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.router import api_router, root_router
+from app.api.router import api_router, root_router, ui_router
 from app.core.config import get_settings
 
 
@@ -30,6 +30,7 @@ def create_app() -> FastAPI:
 
     app.include_router(root_router)
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+    app.include_router(ui_router, prefix=settings.API_UI_PREFIX)
     return app
 
 

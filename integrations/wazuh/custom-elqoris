@@ -1,0 +1,175 @@
+#!/var/ossec/framework/python/bin/python3
+"""Intégration Wazuh -> ELQORIS : envoie les alertes réelles (Wazuh et Suricata) à POST /api/v1/alerts.
+
+Appelée par wazuh-integratord : custom-elqoris <fichier_alerte> <api_key> <hook_url>
+Les alertes Suricata arrivent ici quand un agent Wazuh lit eve.json.
+"""
+import ipaddress
+import json
+import re
+import sys
+import time
+import urllib.request
+from datetime import datetime, timezone
+
+LOG_FILE = "/var/ossec/logs/integrations.log"
+MIN_WAZUH_LEVEL = 7  # les alertes Suricata passent quel que soit leur niveau Wazuh
+SSH_BRUTE_FORCE_RULES = {"2502", "5551", "5712", "5720", "5763"}
+
+
+def log(message):
+    try:
+        with open(LOG_FILE, "a", encoding="utf-8") as handle:
+            handle.write(f"{datetime.now().isoformat()} custom-elqoris: {message}\n")
+    except OSError:
+        print(message, file=sys.stderr)
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "_", str(text).lower()).strip("_")[:120]
+
+
+def parse_time(value):
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%S.%f%z").astimezone(timezone.utc).isoformat()
+    except (TypeError, ValueError):
+        return datetime.now(timezone.utc).isoformat()
+
+
+INTERNAL_NETWORKS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")]
+
+
+def is_private(ip):
+    """Adresse de votre réseau interne ? Adaptez INTERNAL_NETWORKS si besoin."""
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return any(address in network for network in INTERNAL_NETWORKS)
+
+
+def is_suricata(alert):
+    data = alert.get("data") or {}
+    return data.get("event_type") == "alert" and isinstance(data.get("alert"), dict)
+
+
+def normalize_suricata(alert):
+    data = alert["data"]
+    sig = data["alert"]
+    src, dest = data.get("src_ip"), data.get("dest_ip")
+    # La ressource concernée est la machine interne (en C2 sortant, c'est la source).
+    if dest and is_private(dest):
+        resource = dest
+    elif src and is_private(src):
+        resource = src
+    else:
+        resource = dest or src or "inconnu"
+
+    label = f"{sig.get('signature', '')} {sig.get('category', '')}".lower()
+    if re.search(r"command and control|\bcnc\b|\bc2\b", label):
+        event_type = "c2_communication"
+    elif re.search(r"\bscan\b", label):
+        event_type = "port_scan"
+    else:
+        event_type = slug(sig.get("signature")) or "suricata_alert"
+
+    severity = {"1": "haute", "2": "moyenne", "3": "faible"}.get(str(sig.get("severity")), "info")
+    raw = {
+        "src_ip": src,
+        "dest_ip": dest,
+        "ip": resource,
+        "domain": (data.get("dns") or {}).get("rrname") or (data.get("tls") or {}).get("sni"),
+        "alert": sig,
+        "wazuh_rule": alert.get("rule"),
+        "data": data,
+    }
+    return "suricata", resource, event_type, severity, raw
+
+
+def normalize_wazuh(alert):
+    rule = alert.get("rule") or {}
+    agent = alert.get("agent") or {}
+    data = alert.get("data") or {}
+    syscheck = alert.get("syscheck") or {}
+    groups = set(rule.get("groups") or [])
+    rule_id = str(rule.get("id", ""))
+    level = int(rule.get("level", 0))
+
+    if "sshd" in groups and (rule_id in SSH_BRUTE_FORCE_RULES or "authentication_failures" in groups):
+        event_type = "ssh_brute_force"
+    elif "authentication_failures" in groups:
+        event_type = "brute_force"
+    elif syscheck:
+        event_type = "file_integrity_change"
+    else:
+        event_type = f"wazuh_{rule_id}_{slug(rule.get('description'))}"[:120]
+
+    severity = (
+        "critique" if level >= 12 else
+        "haute" if level >= 10 else
+        "moyenne" if level >= 7 else
+        "faible" if level >= 4 else "info"
+    )
+    win = ((data.get("win") or {}).get("eventdata")) or {}
+    raw = {
+        "src_ip": data.get("srcip") or win.get("ipAddress"),
+        "ip": agent.get("ip"),
+        "user": data.get("dstuser") or data.get("srcuser") or win.get("targetUserName"),
+        "sha256": syscheck.get("sha256_after"),
+        "rule": rule,
+        "agent": agent,
+        "data": data,
+        "full_log": str(alert.get("full_log", ""))[:4000],
+    }
+    return "wazuh", agent.get("name") or "inconnu", event_type, severity, raw
+
+
+def normalize(alert):
+    """Retourne l'alerte au format ELQORIS, ou None si elle doit être ignorée."""
+    if is_suricata(alert):
+        source, resource, event_type, severity, raw = normalize_suricata(alert)
+    elif int((alert.get("rule") or {}).get("level", 0)) >= MIN_WAZUH_LEVEL:
+        source, resource, event_type, severity, raw = normalize_wazuh(alert)
+    else:
+        return None
+    return {
+        "source": source,
+        "horodatage": parse_time(alert.get("timestamp")),
+        "ressource_concernee": str(resource)[:255],
+        "type_evenement": event_type,
+        "criticite": severity,
+        "donnees_brutes": {k: v for k, v in raw.items() if v not in (None, "", {})},
+    }
+
+
+def send(url, key, payload, attempts=3):
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "X-Ingest-Key": key},
+        method="POST",
+    )
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                return response.status
+        except Exception as error:  # réseau ou HTTP : on trace puis on réessaie
+            log(f"échec {attempt}/{attempts} vers {url}: {error}")
+            time.sleep(attempt)
+    return None
+
+
+def main(argv):
+    if len(argv) < 4:
+        log("arguments manquants (fichier, api_key, hook_url)")
+        return 1
+    with open(argv[1], encoding="utf-8", errors="replace") as handle:
+        alert = json.load(handle)
+    payload = normalize(alert)
+    if payload is None:
+        return 0
+    return 0 if send(argv[3], argv[2], payload) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
