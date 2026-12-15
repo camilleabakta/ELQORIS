@@ -50,6 +50,7 @@ from app.schemas.ui import (
     UIUser,
 )
 from app.services.approval_service import approve_request, reject_request
+from app.services.event_labels import build_incident_title, humanize_event_label, strip_severity_prefix
 from app.services.incident_service import update_incident
 from app.services.policy_engine import _policy_matches_incident, evaluate_policies_for_incident
 
@@ -175,6 +176,19 @@ def _has_ai_score(incident: Incident) -> bool:
 # --------------------------------------------------------------------------- vues incident
 
 
+def _display_incident_title(incident: Incident) -> str:
+    cleaned = strip_severity_prefix(incident.title)
+    legacy_raw = f"{incident.type_evenement} sur {incident.ressource_concernee}"
+    if cleaned.lower() == legacy_raw.lower():
+        first = _oldest_alert(incident)
+        return build_incident_title(
+            incident.type_evenement,
+            incident.ressource_concernee,
+            first.donnees_brutes if first is not None else None,
+        )
+    return cleaned
+
+
 def to_ui_incident(incident: Incident) -> UIIncident:
     first = _oldest_alert(incident)
     score = incident_score(incident)
@@ -185,7 +199,7 @@ def to_ui_incident(incident: Incident) -> UIIncident:
                 techniques.append(technique)
     return UIIncident(
         id=incident.id,
-        title=incident.title,
+        title=_display_incident_title(incident),
         severity=SEVERITY_TO_UI.get(incident.criticite, "info"),
         status=STATUS_TO_UI.get(incident.status, "new"),
         source=first.source if first is not None else "wazuh",
@@ -283,12 +297,13 @@ def _timeline(incident: Incident) -> list[UITimelineEvent]:
     first = _oldest_alert(incident)
     if first is not None:
         label = "Wazuh" if first.source == "wazuh" else "Suricata"
+        event_label = humanize_event_label(first.type_evenement, first.donnees_brutes)
         events.append(
             UITimelineEvent(
                 id=f"alert-{first.id}",
                 timestamp=aware(first.horodatage),
                 kind="alert",
-                title=f"Première alerte {label} : {first.type_evenement}",
+                title=f"Première alerte {label} : {event_label}",
             )
         )
     events.append(
@@ -377,7 +392,7 @@ def list_ui_alerts(incident: Incident) -> list[UIAlert]:
                 id=alert.id,
                 source=alert.source,  # type: ignore[arg-type]
                 timestamp=aware(alert.horodatage),
-                event_type=alert.type_evenement,
+                event_type=humanize_event_label(alert.type_evenement, alert.donnees_brutes),
                 severity=SEVERITY_TO_UI.get(alert.criticite, "info"),
                 resource=alert.ressource_concernee,
                 anomaly_band=band_of(score),
@@ -504,7 +519,7 @@ def to_ui_approval(approval: ApprovalRequest) -> UIApprovalRequest:
         action=ACTION_LABELS.get(approval.action_type, approval.action_type.replace("_", " ").capitalize()),
         target=target,
         incident_id=incident.id,
-        incident_title=incident.title,
+        incident_title=_display_incident_title(incident),
         severity=SEVERITY_TO_UI.get(incident.criticite, "info"),
         risk_level=RISK_TO_UI.get(approval.risk_level, "medium"),
         requested_by=approval.requested_by.full_name if approval.requested_by else "Moteur de politiques",

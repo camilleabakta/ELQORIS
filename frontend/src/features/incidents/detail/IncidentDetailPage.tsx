@@ -59,7 +59,7 @@ export default function IncidentDetailPage() {
     <nav aria-label="Fil d'ariane" className="flex items-center gap-2 text-sm text-fg-2">
       <Link to={back} className="inline-flex items-center gap-1 rounded hover:text-fg"><ChevronLeft width={14} height={14} />Incidents</Link>
       <span aria-hidden="true">/</span>
-      <span className="font-mono text-fg" aria-current="page">{id}</span>
+      <span className="min-w-0 font-mono text-fg [overflow-wrap:anywhere]" aria-current="page">{id}</span>
     </nav>
   );
 
@@ -98,13 +98,13 @@ export default function IncidentDetailPage() {
         </div>
           <ExportMenu incidentId={i.id} />
         </div>
-        <h1 className="mt-3 max-w-3xl text-2xl font-semibold leading-snug">{i.title}</h1>
+        <h1 className="mt-3 max-w-3xl text-2xl font-semibold leading-snug [overflow-wrap:anywhere]">{i.title}</h1>
         <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3 text-sm">
           <div><dt className="text-xs text-fg-2">Score IA</dt><dd className="mt-1"><AnomalyScore score={i.anomaly_score} band={i.anomaly_band} /></dd></div>
           <div><dt className="text-xs text-fg-2">Source</dt><dd className="mt-1 capitalize">{i.source}</dd></div>
-          <div><dt className="text-xs text-fg-2">Ressource</dt><dd className="mt-1 font-mono text-xs leading-5">{i.resource}</dd></div>
+          <div className="min-w-0 max-w-full"><dt className="text-xs text-fg-2">Ressource</dt><dd className="mt-1 font-mono text-xs leading-5 [overflow-wrap:anywhere]">{i.resource}</dd></div>
           <div><dt className="text-xs text-fg-2">Détecté</dt><dd className="mt-1"><time dateTime={i.created_at}>{fmtDateTime.format(new Date(i.created_at))}</time></dd></div>
-          <div><dt className="text-xs text-fg-2">Affecté à</dt><dd className="mt-1">{i.assignee ?? "Non affecté"}</dd></div>
+          <div className="min-w-0 max-w-full"><dt className="text-xs text-fg-2">Affecté à</dt><dd className="mt-1 [overflow-wrap:anywhere]">{i.assignee ?? "Non affecté"}</dd></div>
           {i.mitre_techniques?.length ? <div><dt className="text-xs text-fg-2">Techniques MITRE ATT&amp;CK</dt><dd className="mt-1 font-mono text-xs leading-5">{i.mitre_techniques.join(", ")}</dd></div> : null}
         </dl>
       </header>

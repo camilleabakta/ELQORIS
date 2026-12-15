@@ -17,7 +17,7 @@ export function AuditTrail({ entries }: { entries: AuditEntry[] }) {
         return (
           <li key={e.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
             <div className="min-w-0">
-              <p className="text-sm">{e.action}</p>
+              <p className="text-sm [overflow-wrap:anywhere]">{e.action}</p>
               <p className="mt-0.5 text-xs text-fg-2">
                 {e.actor} · <time dateTime={e.timestamp} className="font-mono">{fmtDateTime.format(new Date(e.timestamp))}</time>
               </p>

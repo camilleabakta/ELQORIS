@@ -45,7 +45,7 @@ export function TopResources({ data }: { data: ResourceCount[] }) {
             aria-label={`${d.resource} : ${d.count} incident${d.count > 1 ? "s" : ""}. Voir la liste filtrée.`}
             className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors duration-fast ease-out hover:bg-bg"
           >
-            <span className="w-40 shrink-0 truncate font-mono text-sm">{d.resource}</span>
+            <span className="w-40 shrink-0 truncate font-mono text-sm" title={d.resource}>{d.resource}</span>
             <Bar ratio={d.count / max} />
             <span className="w-8 text-right font-mono text-sm tabular-nums">{d.count}</span>
           </Link>
@@ -70,12 +70,12 @@ export function RecentIncidents({ items }: { items: Incident[] }) {
         <tbody>
           {items.map((i) => (
             <tr key={i.id} className="border-b border-line last:border-0">
-              <td className="px-4 py-2.5"><SeverityChip severity={i.severity} /></td>
-              <td className="px-4 py-2.5">
-                <Link to={`/incidents/${i.id}`} className="rounded font-medium hover:underline">{i.title}</Link>
-                <span className="ml-2 font-mono text-xs text-fg-2">{i.id}</span>
+              <td className="whitespace-nowrap px-4 py-2.5"><SeverityChip severity={i.severity} /></td>
+              <td className="max-w-[440px] px-4 py-2.5 [overflow-wrap:anywhere]">
+                <Link to={`/incidents/${i.id}`} className="rounded font-medium [overflow-wrap:anywhere] hover:underline">{i.title}</Link>
+                <span className="ml-2 inline-block font-mono text-xs text-fg-2 [overflow-wrap:anywhere]">{i.id}</span>
               </td>
-              <td className="px-4 py-2.5"><StatusBadge status={i.status} /></td>
+              <td className="whitespace-nowrap px-4 py-2.5"><StatusBadge status={i.status} /></td>
               <td className="whitespace-nowrap px-4 py-2.5 text-fg-2"><time dateTime={i.created_at}>{fmtDateTime.format(new Date(i.created_at))}</time></td>
             </tr>
           ))}

@@ -12,7 +12,7 @@ export function ScorePanel({ incident }: { incident: IncidentDetail }) {
     <Panel title="Score d'anomalie IA">
       <AnomalyGauge score={incident.anomaly_score} band={incident.anomaly_band} />
       <h3 className="mt-5 text-sm font-medium">Pourquoi ce score</h3>
-      <p className="mt-1 text-sm text-fg-2">{incident.anomaly_explanation}</p>
+      <p className="mt-1 text-sm text-fg-2 [overflow-wrap:anywhere]">{incident.anomaly_explanation}</p>
       <h3 className="mb-2 mt-5 text-sm font-medium">Facteurs du score <span className="font-normal text-fg-2">(poids en %)</span></h3>
       <ul className="flex flex-col gap-3">
         {incident.anomaly_factors.map((f) => (
@@ -40,7 +40,7 @@ export function ResourcePanel({ incident }: { incident: IncidentDetail }) {
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
             <dt className="text-fg-2">{k}</dt>
-            <dd className="font-mono text-xs leading-5">{v ?? "Non renseigné"}</dd>
+            <dd className="min-w-0 font-mono text-xs leading-5 [overflow-wrap:anywhere]">{v ?? "Non renseigné"}</dd>
           </div>
         ))}
       </dl>

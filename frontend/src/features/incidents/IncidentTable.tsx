@@ -63,23 +63,23 @@ export function IncidentTable({ items, loading, sort, order, onSort }: Props) {
                   onClick={() => navigate(`/incidents/${i.id}`, { state })}
                   className="cursor-pointer border-b border-line transition-colors duration-fast ease-out last:border-0 hover:bg-bg"
                 >
-                  <td className="px-4 py-3">
+                  <td className="whitespace-nowrap px-4 py-3">
                     <SeverityChip severity={i.severity} pulse={i.severity === "critical" && i.status !== "resolved" && i.status !== "closed"} />
                   </td>
-                  <td className="max-w-[340px] px-4 py-3">
-                    <Link to={`/incidents/${i.id}`} state={state} className="block rounded font-medium hover:underline">{i.title}</Link>
-                    <span className="mt-0.5 block font-mono text-xs text-fg-2">
+                  <td className="max-w-[340px] px-4 py-3 [overflow-wrap:anywhere]">
+                    <Link to={`/incidents/${i.id}`} state={state} className="block rounded font-medium [overflow-wrap:anywhere] hover:underline">{i.title}</Link>
+                    <span className="mt-0.5 block font-mono text-xs text-fg-2 [overflow-wrap:anywhere]">
                       {i.id}
                       {i.mitre_techniques?.length ? ` · ${i.mitre_techniques.join(", ")}` : ""}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="max-w-[200px] px-4 py-3 [overflow-wrap:anywhere]">
                     <span className="block capitalize">{i.source}</span>
-                    <span className="mt-0.5 block font-mono text-xs text-fg-2">{i.resource}</span>
+                    <span className="mt-0.5 block font-mono text-xs text-fg-2 [overflow-wrap:anywhere]">{i.resource}</span>
                   </td>
-                  <td className="px-4 py-3"><StatusBadge status={i.status} /></td>
-                  <td className="px-4 py-3"><AnomalyScore score={i.anomaly_score} band={i.anomaly_band} /></td>
-                  <td className="px-4 py-3 text-fg-2">{i.assignee ?? "Non affecté"}</td>
+                  <td className="whitespace-nowrap px-4 py-3"><StatusBadge status={i.status} /></td>
+                  <td className="whitespace-nowrap px-4 py-3"><AnomalyScore score={i.anomaly_score} band={i.anomaly_band} /></td>
+                  <td className="max-w-[160px] px-4 py-3 text-fg-2 [overflow-wrap:anywhere]">{i.assignee ?? "Non affecté"}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-fg-2">
                     <time dateTime={i.created_at}>{fmt.format(new Date(i.created_at))}</time>
                   </td>

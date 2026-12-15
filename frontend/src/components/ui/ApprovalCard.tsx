@@ -42,14 +42,14 @@ export function ApprovalCard({ approval: a, canDecide, busy, error, onDecide }: 
           <RiskMeter level={a.risk_level} />
         </div>
         <h2 className="mt-3 text-xl font-semibold leading-snug">{a.action}</h2>
-        <p className="mt-1 font-mono text-sm text-fg-2">{a.target}</p>
+        <p className="mt-1 font-mono text-sm text-fg-2 [overflow-wrap:anywhere]">{a.target}</p>
 
         <dl className="mt-5 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
           <div className="sm:col-span-2">
             <dt className="text-xs text-fg-2">Incident lié</dt>
-            <dd className="mt-1">
-              <Link to={`/incidents/${a.incident_id}`} className="rounded font-medium hover:underline">{a.incident_title}</Link>
-              <span className="ml-2 font-mono text-xs text-fg-2">{a.incident_id}</span>
+            <dd className="mt-1 [overflow-wrap:anywhere]">
+              <Link to={`/incidents/${a.incident_id}`} className="rounded font-medium [overflow-wrap:anywhere] hover:underline">{a.incident_title}</Link>
+              <span className="ml-2 inline-block font-mono text-xs text-fg-2 [overflow-wrap:anywhere]">{a.incident_id}</span>
             </dd>
           </div>
           <div><dt className="text-xs text-fg-2">Demandé par</dt><dd className="mt-1">{a.requested_by}</dd></div>

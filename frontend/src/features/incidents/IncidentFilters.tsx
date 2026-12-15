@@ -35,7 +35,7 @@ export function IncidentFilters({ severity, status, resource, hasFilters, onChan
         <div className="flex flex-col gap-1">
           <span className="text-xs text-fg-2">Ressource</span>
           <Button onClick={() => onChange({ resource: undefined })} aria-label={`Retirer le filtre ressource ${resource}`}>
-            <span className="font-mono text-xs">{resource}</span><span aria-hidden="true">×</span>
+            <span className="max-w-[200px] truncate font-mono text-xs">{resource}</span><span aria-hidden="true">×</span>
           </Button>
         </div>
       )}

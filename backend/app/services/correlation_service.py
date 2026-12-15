@@ -11,6 +11,7 @@ from app.models.incident import Incident, IncidentHistory
 from app.models.user import User
 from app.schemas.alert import AlertIngestResult, AlertRead, NormalizedAlertCreate
 from app.services.audit_service import record_audit
+from app.services.event_labels import build_incident_title, humanize_event_label
 from app.services.policy_engine import evaluate_policies_for_incident
 
 
@@ -110,11 +111,16 @@ def ingest_and_correlate_alert(
     incident_created = False
     if matched_incident is None:
         incident_created = True
+        event_label = humanize_event_label(payload.type_evenement, payload.donnees_brutes)
         matched_incident = Incident(
-            title=f"[{payload.criticite.value.upper()}] {payload.type_evenement} sur {payload.ressource_concernee}",
+            title=build_incident_title(
+                payload.type_evenement,
+                payload.ressource_concernee,
+                payload.donnees_brutes,
+            ),
             description=(
                 f"Incident créé automatiquement par corrélation depuis la sonde {payload.source.value} "
-                f"({payload.type_evenement} sur {payload.ressource_concernee})."
+                f"({event_label} sur {payload.ressource_concernee})."
             ),
             status=IncidentStatus.NOUVEAU.value,
             criticite=payload.criticite.value,

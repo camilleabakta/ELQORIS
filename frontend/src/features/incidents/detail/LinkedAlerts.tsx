@@ -39,11 +39,11 @@ export function LinkedAlerts({ alerts, loading, error, cause, onRetry }: Props) 
                       <td className="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-fg-2">
                         <time dateTime={a.timestamp} title={fmtDateTime.format(new Date(a.timestamp))}>{fmtTime.format(new Date(a.timestamp))}</time>
                       </td>
-                      <td className="px-4 py-2.5 capitalize">{a.source}</td>
-                      <td className="px-4 py-2.5">{a.event_type}</td>
-                      <td className="px-4 py-2.5"><SeverityChip severity={a.severity} /></td>
-                      <td className="px-4 py-2.5"><AnomalyScore score={a.anomaly_score} band={a.anomaly_band} variant="micro" /></td>
-                      <td className="px-4 py-2.5 font-mono text-xs text-fg-2">{a.resource}</td>
+                      <td className="whitespace-nowrap px-4 py-2.5 capitalize">{a.source}</td>
+                      <td className="max-w-[320px] px-4 py-2.5 [overflow-wrap:anywhere]">{a.event_type}</td>
+                      <td className="whitespace-nowrap px-4 py-2.5"><SeverityChip severity={a.severity} /></td>
+                      <td className="whitespace-nowrap px-4 py-2.5"><AnomalyScore score={a.anomaly_score} band={a.anomaly_band} variant="micro" /></td>
+                      <td className="max-w-[200px] px-4 py-2.5 font-mono text-xs text-fg-2 [overflow-wrap:anywhere]">{a.resource}</td>
                     </tr>
                   ))}
             </tbody>
