@@ -63,7 +63,7 @@ FRONTEND_USE_MOCK=true docker compose up -d --build frontend
 
 La valeur est figée au build ; elle peut aussi être placée dans un fichier `.env` (voir `.env.example`).
 
-Limites connues de la vue interface : le score d'anomalie vaut 0 tant que le service IA (`AI_SERVICE_URL`) n'est pas configuré, et `anomaly_factors` reste vide (le service IA ne fournit pas encore le détail des facteurs). Si aucune politique de réponse ne s'applique à un incident qualifié, l'interface propose « Résoudre » plutôt que « Lancer la réponse ».
+Limites connues de la vue interface : si aucune politique de réponse ne s'applique à un incident qualifié, l'interface propose « Résoudre » plutôt que « Lancer la réponse ». Le score d'anomalie vaut `0` (et `anomaly_factors` reste vide) si le service IA (`AI_SERVICE_URL`) est désactivé ou indisponible.
 
 Vérifier l'état et les logs :
 
@@ -248,8 +248,8 @@ $body = @{
 Invoke-RestMethod -Uri "http://localhost:8000/api/v1/alerts" -Method Post -Headers $headers -ContentType "application/json" -Body $body
 ```
 
-### 4.3 Module IA (Personne 2 — étape F7)
-Renseignez `AI_SERVICE_URL=http://localhost:8001` (ou `http://ai:8001` sous Docker Compose). À chaque alerte ingérée, le backend appelle `POST ${AI_SERVICE_URL}/score` avec l'alerte normalisée et attend `{"anomaly_score": <float>}` (avec dégradation gracieuse si le service IA est indisponible).
+### 4.3 Module IA
+Renseignez `AI_SERVICE_URL=http://localhost:8001` (ou `http://ai:8001` sous Docker Compose, déjà configuré par défaut). À chaque alerte ingérée, le backend appelle `POST ${AI_SERVICE_URL}/score` avec l'alerte normalisée et enregistre `anomaly_score`, `factors` et `explanation` (avec dégradation gracieuse si le service IA est indisponible). Le service lit son historique de baseline directement dans PostgreSQL et active `IsolationForest` en complément à partir de `IF_MIN_SAMPLES` alertes (200 par défaut).
 
 ### 4.4 Orchestrateur SOAR Shuffle (étape B8)
 - En développement local : `SHUFFLE_MODE=mock` simule les déclenchements sans instance Shuffle externe.

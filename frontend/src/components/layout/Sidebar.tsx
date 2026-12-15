@@ -1,18 +1,22 @@
 import { motion } from "framer-motion";
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
+import { useListApprovals } from "../../api/generated/approvals/approvals";
 import { dur, easeOut } from "../../lib/motion";
-import { ApprovalIcon, ChartIcon, IncidentsIcon } from "../ui/icons";
+import { ApprovalIcon, ChartIcon, IncidentsIcon, PolicyIcon } from "../ui/icons";
 import { Logo } from "./Logo";
 
 const ITEMS = [
   { to: "/dashboard", label: "Tableau de bord", Icon: ChartIcon },
   { to: "/incidents", label: "Incidents", Icon: IncidentsIcon },
   { to: "/approvals", label: "Approbations", Icon: ApprovalIcon },
+  { to: "/policies", label: "Politiques", Icon: PolicyIcon },
 ];
 
 export function Sidebar({ open, id }: { open: boolean; id: string }) {
   const [hovered, setHovered] = useState<string | null>(null);
+  const approvalsQuery = useListApprovals({ query: { refetchInterval: 30_000 } });
+  const pendingCount = approvalsQuery.data?.data.length ?? 0;
   return (
     <aside id={id} className={`${open ? "block" : "hidden"} border-b border-line bg-panel lg:block lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r`}>
       <div className="px-5 py-5">
@@ -34,7 +38,15 @@ export function Sidebar({ open, id }: { open: boolean; id: string }) {
                   <>
                     {isActive && <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-signal" />}
                     <Icon />
-                    {label}
+                    <span className="flex-1">{label}</span>
+                    {to === "/approvals" && pendingCount > 0 && (
+                      <span
+                        aria-label={`${pendingCount} en attente`}
+                        className="rounded-full bg-brand px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none text-on-brand"
+                      >
+                        {pendingCount}
+                      </span>
+                    )}
                   </>
                 )}
               </NavLink>

@@ -8,6 +8,7 @@ type P = SVGProps<SVGSVGElement>;
 
 export const IncidentsIcon = (p: P) => <svg {...base} {...p}><path d="M3 5h14M3 10h14M3 15h9" /></svg>;
 export const ApprovalIcon = (p: P) => <svg {...base} {...p}><path d="M10 2.5l6.5 2.6v4.7c0 3.8-2.7 6.4-6.5 7.7-3.8-1.300-6.500-3.900-6.500-7.700V5.100z" /><path d="M7 10l2.200 2.200L13.200 8" /></svg>;
+export const PolicyIcon = (p: P) => <svg {...base} {...p}><path d="M3 6h14M3 14h14" /><circle cx="7" cy="6" r="2" fill="currentColor" stroke="none" /><circle cx="13" cy="14" r="2" fill="currentColor" stroke="none" /></svg>;
 export const ChartIcon = (p: P) => <svg {...base} {...p}><path d="M3 16V9M8.500 16V4M14 16v-5M18 16H2" /></svg>;
 export const ReportIcon = (p: P) => <svg {...base} {...p}><path d="M5 2.500h6.500L16 7v10.500H5z" /><path d="M11.500 2.500V7H16M8 11h5M8 14h5" /></svg>;
 export const MenuIcon = (p: P) => <svg {...base} {...p}><path d="M3 5.500h14M3 10h14M3 14.500h14" /></svg>;

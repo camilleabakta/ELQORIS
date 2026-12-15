@@ -7,26 +7,47 @@ import { Panel } from "../../../components/ui/Panel";
 
 const IOC_LABEL = { ip: "Adresse IP", domain: "Domaine", sha256: "Empreinte SHA-256" } as const;
 
+function splitExplanation(text: string): { explanation: string; recommendation: string | null } {
+  const marker = "\n\nRecommandation : ";
+  const idx = text.indexOf(marker);
+  if (idx === -1) return { explanation: text, recommendation: null };
+  return {
+    explanation: text.slice(0, idx).trim(),
+    recommendation: text.slice(idx + marker.length).trim() || null,
+  };
+}
+
 export function ScorePanel({ incident }: { incident: IncidentDetail }) {
+  const { explanation, recommendation } = splitExplanation(incident.anomaly_explanation);
   return (
     <Panel title="Score d'anomalie IA">
       <AnomalyGauge score={incident.anomaly_score} band={incident.anomaly_band} />
       <h3 className="mt-5 text-sm font-medium">Pourquoi ce score</h3>
-      <p className="mt-1 text-sm text-fg-2 [overflow-wrap:anywhere]">{incident.anomaly_explanation}</p>
+      <p className="mt-1 whitespace-pre-line text-sm text-fg-2 break-words">{explanation}</p>
+      {recommendation && (
+        <div className="mt-4 rounded-md border border-line bg-bg p-3">
+          <h3 className="text-sm font-medium">Recommandation de remédiation</h3>
+          <p className="mt-1 text-sm text-fg-2 break-words">{recommendation}</p>
+        </div>
+      )}
       <h3 className="mb-2 mt-5 text-sm font-medium">Facteurs du score <span className="font-normal text-fg-2">(poids en %)</span></h3>
-      <ul className="flex flex-col gap-3">
-        {incident.anomaly_factors.map((f) => (
-          <li key={f.label}>
-            <div className="flex justify-between gap-2 text-sm">
-              <span>{f.label}</span>
-              <span className="font-mono text-fg-2">{f.contribution} %</span>
-            </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
-              <div className="h-full w-full origin-left rounded-full bg-fg" style={{ transform: `scaleX(${f.contribution / 100})` }} />
-            </div>
-          </li>
-        ))}
-      </ul>
+      {incident.anomaly_factors.length === 0 ? (
+        <p className="text-sm text-fg-2">Aucun facteur détaillé disponible.</p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {incident.anomaly_factors.map((f) => (
+            <li key={f.label}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="min-w-0 break-words">{f.label}</span>
+                <span className="shrink-0 whitespace-nowrap font-mono text-fg-2">{f.contribution} %</span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
+                <div className="h-full w-full origin-left rounded-full bg-fg" style={{ transform: `scaleX(${f.contribution / 100})` }} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </Panel>
   );
 }

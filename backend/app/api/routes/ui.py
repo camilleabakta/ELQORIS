@@ -28,6 +28,9 @@ from app.schemas.ui import (
     UIIncidentPage,
     UILoginRequest,
     UILoginResponse,
+    UIPolicy,
+    UIPolicyCreate,
+    UIPolicyUpdate,
     UIIncidentStatus,
     UISeverity,
     UIUser,
@@ -36,7 +39,13 @@ from app.services import ui_adapter as adapter
 
 router = APIRouter()
 
-AUTH, DASHBOARD, INCIDENTS, APPROVALS = "UI · auth", "UI · dashboard", "UI · incidents", "UI · approvals"
+AUTH, DASHBOARD, INCIDENTS, APPROVALS, POLICIES = (
+    "UI · auth",
+    "UI · dashboard",
+    "UI · incidents",
+    "UI · approvals",
+    "UI · policies",
+)
 
 
 # ------------------------------------------------------------------ authentification
@@ -170,3 +179,54 @@ def ui_decide_approval(
     admin_user: User = Depends(require_roles(UserRole.ADMIN)),
 ) -> UIApprovalDecisionResult:
     return adapter.decide_approval(db, approval_id, payload.decision, payload.justification, admin_user)
+
+
+# ------------------------------------------------------------------ politiques de réponse
+
+
+@router.get("/policies", response_model=list[UIPolicy], tags=[POLICIES], summary="Lister les politiques de réponse")
+def ui_list_policies(
+    db: Session = Depends(get_db),
+    _current_user: User = Depends(get_current_user),
+) -> list[UIPolicy]:
+    return adapter.list_ui_policies(db)
+
+
+@router.post(
+    "/policies",
+    response_model=UIPolicy,
+    status_code=status.HTTP_201_CREATED,
+    tags=[POLICIES],
+    summary="Créer une politique de réponse (admin)",
+)
+def ui_create_policy(
+    payload: UIPolicyCreate,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_roles(UserRole.ADMIN)),
+) -> UIPolicy:
+    return adapter.create_ui_policy(db, payload, admin_user)
+
+
+@router.patch("/policies/{policy_id}", response_model=UIPolicy, tags=[POLICIES], summary="Modifier une politique (admin)")
+def ui_update_policy(
+    policy_id: str,
+    payload: UIPolicyUpdate,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_roles(UserRole.ADMIN)),
+) -> UIPolicy:
+    return adapter.update_ui_policy(db, policy_id, payload, admin_user)
+
+
+@router.delete(
+    "/policies/{policy_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=[POLICIES],
+    summary="Supprimer une politique (admin)",
+)
+def ui_delete_policy(
+    policy_id: str,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_roles(UserRole.ADMIN)),
+) -> Response:
+    adapter.delete_ui_policy(db, policy_id, admin_user)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

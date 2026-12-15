@@ -10,6 +10,7 @@ import LegalPage from "../features/legal/LegalPage";
 import LandingPage from "../features/landing/LandingPage";
 import IncidentsPage from "../features/incidents/IncidentsPage";
 import IncidentDetailPage from "../features/incidents/detail/IncidentDetailPage";
+import PoliciesPage from "../features/policies/PoliciesPage";
 
 export const routes: RouteObject[] = [{ element: <PageTransition />, children: [
   { path: "/", element: <LandingPage />, errorElement: <RouteError /> },
@@ -26,6 +27,7 @@ export const routes: RouteObject[] = [{ element: <PageTransition />, children: [
           { path: "incidents", element: <IncidentsPage /> },
           { path: "incidents/:id", element: <IncidentDetailPage /> },
           { path: "approvals", element: <ApprovalsPage /> },
+          { path: "policies", element: <PoliciesPage /> },
           // chargé à la demande : Recharts pèse ~450 kB et ne sert qu'ici
           { path: "dashboard", lazy: async () => ({ Component: (await import("../features/dashboard/DashboardPage")).default }) },
           { path: "*", element: <ComingSoon title="Page introuvable" step="—" /> },

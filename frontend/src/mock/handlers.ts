@@ -1,7 +1,8 @@
 import { delay, http, HttpResponse } from "msw";
 import { API_BASE } from "../api/mutator";
 import type { ApprovalDecisionRequest, ApprovalDecisionResult, Incident, IncidentActionRequest, IncidentPage, LoginRequest, LoginResponse, Severity, User } from "../api/generated/model";
-import { act, alertsFor, auditFor, db, decide, detailFor, incidentByApproval, pendingApprovals, statsFor } from "./store";
+import type { PolicyCreateInput, PolicyUpdateInput, ResponsePolicy } from "../api/policies";
+import { act, alertsFor, auditFor, db, decide, detailFor, incidentByApproval, mockPolicies, pendingApprovals, statsFor } from "./store";
 
 const RANK: Record<Severity, number> = { critical: 4, high: 3, medium: 2, low: 1, info: 0 };
 const notFound = () => HttpResponse.json({ detail: "Incident introuvable." }, { status: 404 });
@@ -116,5 +117,49 @@ export const handlers = [
     if (!i) return notFound();
     const res = act(i, (await request.json()) as IncidentActionRequest);
     return res.ok ? HttpResponse.json(detailFor(i)) : HttpResponse.json({ detail: res.detail }, { status: 409 });
+  }),
+
+  http.get(`${API_BASE}/policies`, async ({ request }) => {
+    await delay(300);
+    if (!userFromToken(request)) return HttpResponse.json({ detail: "Non authentifié." }, { status: 401 });
+    return HttpResponse.json([...mockPolicies].sort((a, b) => a.priority - b.priority));
+  }),
+
+  http.post(`${API_BASE}/policies`, async ({ request }) => {
+    await delay(350);
+    const user = userFromToken(request);
+    if (!user) return HttpResponse.json({ detail: "Non authentifié." }, { status: 401 });
+    if (user.role !== "admin") return HttpResponse.json({ detail: "Accès réservé aux administrateurs." }, { status: 403 });
+    const body = (await request.json()) as PolicyCreateInput;
+    if (mockPolicies.some((p) => p.name.toLowerCase() === body.name.trim().toLowerCase())) {
+      return HttpResponse.json({ detail: "Une politique porte déjà ce nom." }, { status: 409 });
+    }
+    const now = new Date().toISOString();
+    const created: ResponsePolicy = { ...body, id: `pol-${Date.now()}`, created_at: now, updated_at: now };
+    mockPolicies.push(created);
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.patch(`${API_BASE}/policies/:id`, async ({ params, request }) => {
+    await delay(300);
+    const user = userFromToken(request);
+    if (!user) return HttpResponse.json({ detail: "Non authentifié." }, { status: 401 });
+    if (user.role !== "admin") return HttpResponse.json({ detail: "Accès réservé aux administrateurs." }, { status: 403 });
+    const idx = mockPolicies.findIndex((p) => p.id === params.id);
+    if (idx === -1) return HttpResponse.json({ detail: "Politique introuvable." }, { status: 404 });
+    const patch = (await request.json()) as PolicyUpdateInput;
+    mockPolicies[idx] = { ...mockPolicies[idx], ...patch, updated_at: new Date().toISOString() };
+    return HttpResponse.json(mockPolicies[idx]);
+  }),
+
+  http.delete(`${API_BASE}/policies/:id`, async ({ params, request }) => {
+    await delay(300);
+    const user = userFromToken(request);
+    if (!user) return HttpResponse.json({ detail: "Non authentifié." }, { status: 401 });
+    if (user.role !== "admin") return HttpResponse.json({ detail: "Accès réservé aux administrateurs." }, { status: 403 });
+    const idx = mockPolicies.findIndex((p) => p.id === params.id);
+    if (idx === -1) return HttpResponse.json({ detail: "Politique introuvable." }, { status: 404 });
+    mockPolicies.splice(idx, 1);
+    return new HttpResponse(null, { status: 204 });
   }),
 ];

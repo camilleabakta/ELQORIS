@@ -4,3 +4,4 @@ export const roleLabel: Record<UserRole, string> = { admin: "Administrateur", an
 
 /** Affichage seulement : le contrôle réel de qui peut décider est côté backend (l'API peut répondre 403). */
 export const canDecideApprovals = (role: UserRole | null) => role === "admin";
+export const canManagePolicies = (role: UserRole | null) => role === "admin";

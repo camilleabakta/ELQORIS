@@ -36,7 +36,7 @@ services:
       SHUFFLE_API_KEY: ${SHUFFLE_API_KEY:-}
       SHUFFLE_WEBHOOK_SECRET: ${SHUFFLE_WEBHOOK_SECRET:-elqoris-shuffle-webhook-secret}
       CORRELATION_WINDOW_MINUTES: ${CORRELATION_WINDOW_MINUTES:-30}
-      AI_SERVICE_URL: ${AI_SERVICE_URL:-}
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai:8001}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
       RUN_MIGRATIONS: "true"
       SEED_ON_STARTUP: "true"
@@ -76,12 +76,27 @@ services:
       retries: 5
       start_period: 5s
 
-  # Emplacement préparé pour le module IA (dossier ./ai pour l'instant sans service)
-  # ai:
-  #   build: ./ai
-  #   container_name: elqoris-ai
-  #   ports:
-  #     - "8001:8001"
+  ai:
+    build:
+      context: ./ai
+      dockerfile: Dockerfile
+    image: elqoris-ai:latest
+    container_name: elqoris-ai
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-elqoris}:${POSTGRES_PASSWORD:-elqoris_dev_password}@postgres:5432/${POSTGRES_DB:-elqoris}
+      IF_MIN_SAMPLES: ${AI_IF_MIN_SAMPLES:-200}
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
 volumes:
   postgres_data:

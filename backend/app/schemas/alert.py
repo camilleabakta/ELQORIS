@@ -44,6 +44,11 @@ class NormalizedAlertCreate(BaseModel):
         return cleaned
 
 
+class AlertAIFactor(BaseModel):
+    label: str
+    contribution: int = Field(ge=0, le=100)
+
+
 class AlertRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -56,6 +61,8 @@ class AlertRead(BaseModel):
     donnees_brutes: dict[str, Any]
     correlation_key: str
     ai_anomaly_score: float | None = None
+    ai_factors: list[AlertAIFactor] | None = None
+    ai_explanation: str | None = None
     incident_id: str | None = None
     created_at: datetime
 

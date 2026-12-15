@@ -71,9 +71,9 @@ export function RecentIncidents({ items }: { items: Incident[] }) {
           {items.map((i) => (
             <tr key={i.id} className="border-b border-line last:border-0">
               <td className="whitespace-nowrap px-4 py-2.5"><SeverityChip severity={i.severity} /></td>
-              <td className="max-w-[440px] px-4 py-2.5 [overflow-wrap:anywhere]">
-                <Link to={`/incidents/${i.id}`} className="rounded font-medium [overflow-wrap:anywhere] hover:underline">{i.title}</Link>
-                <span className="ml-2 inline-block font-mono text-xs text-fg-2 [overflow-wrap:anywhere]">{i.id}</span>
+              <td className="min-w-[260px] max-w-[440px] px-4 py-2.5">
+                <Link to={`/incidents/${i.id}`} className="rounded font-medium break-words hover:underline">{i.title}</Link>
+                <span className="ml-2 inline-block break-all font-mono text-xs text-fg-2">{i.id}</span>
               </td>
               <td className="whitespace-nowrap px-4 py-2.5"><StatusBadge status={i.status} /></td>
               <td className="whitespace-nowrap px-4 py-2.5 text-fg-2"><time dateTime={i.created_at}>{fmtDateTime.format(new Date(i.created_at))}</time></td>

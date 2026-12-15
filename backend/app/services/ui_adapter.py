@@ -15,10 +15,17 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.api.routes.policies import (
+    create_policy as business_create_policy,
+    delete_policy as business_delete_policy,
+    update_policy as business_update_policy,
+)
 from app.core.enums import (
+    AlertSource,
     ApprovalStatus,
     IncidentStatus,
     RiskLevel,
+    Severity,
 )
 from app.models.alert import Alert
 from app.models.approval import ApprovalRequest
@@ -28,9 +35,11 @@ from app.models.policy import ResponsePolicy
 from app.models.shuffle import ShuffleExecution
 from app.models.user import User
 from app.schemas.incident import IncidentUpdate
+from app.schemas.policy import PolicyCreate, PolicyRead, PolicyUpdate
 from app.schemas.ui import (
     UIAlert,
     UIAllowedAction,
+    UIAnomalyFactor,
     UIApprovalDecisionResult,
     UIApprovalRequest,
     UIAuditEntry,
@@ -42,6 +51,9 @@ from app.schemas.ui import (
     UIIncidentDetail,
     UIIncidentPage,
     UIIoc,
+    UIPolicy,
+    UIPolicyCreate,
+    UIPolicyUpdate,
     UIResourceContext,
     UIResourceCount,
     UISeverityCount,
@@ -74,6 +86,7 @@ UI_SEVERITY_TO_BACKEND = {v: k for k, v in SEVERITY_TO_UI.items()}
 
 ROLE_TO_UI = {"admin": "admin", "analyste": "analyst"}
 RISK_TO_UI = {"faible": "low", "moyen": "medium", "eleve": "high", "critique": "high"}
+RISK_TO_BACKEND = {"low": RiskLevel.FAIBLE, "medium": RiskLevel.MOYEN, "high": RiskLevel.ELEVE}
 APPROVAL_STATUS_TO_UI = {"en_attente": "pending", "approuvee": "approved", "refusee": "refused"}
 AUDIT_RESULT_TO_UI = {"succes": "success", "echec": "failure", "refuse": "failure"}
 
@@ -162,6 +175,55 @@ def load_incident(db: Session, incident_id: str) -> Incident:
 
 def _oldest_alert(incident: Incident) -> Alert | None:
     return min(incident.alerts, key=lambda a: aware(a.horodatage), default=None)
+
+
+def _latest_alert(incident: Incident) -> Alert | None:
+    return max(incident.alerts, key=lambda a: (aware(a.horodatage), aware(a.created_at)), default=None)
+
+
+def _extract_ui_factors(incident: Incident) -> list[UIAnomalyFactor]:
+    ordered = sorted(
+        incident.alerts,
+        key=lambda a: (aware(a.horodatage), aware(a.created_at)),
+        reverse=True,
+    )
+    for alert in ordered:
+        if isinstance(alert.ai_factors, list):
+            factors: list[UIAnomalyFactor] = []
+            for item in alert.ai_factors:
+                if not isinstance(item, dict):
+                    continue
+                label = item.get("label")
+                contribution = item.get("contribution")
+                if isinstance(label, str) and label.strip() and isinstance(contribution, (int, float)):
+                    factors.append(
+                        UIAnomalyFactor(
+                            label=label.strip(),
+                            contribution=max(0, min(100, round(float(contribution)))),
+                        )
+                    )
+            return factors
+    return []
+
+
+def _extract_ui_explanation(incident: Incident, score_100: int) -> str:
+    if not _has_ai_score(incident):
+        return "Aucun score IA disponible : le service IA n'est pas configuré ou n'a pas répondu."
+    latest = _latest_alert(incident)
+    if latest is not None and isinstance(latest.ai_explanation, str) and latest.ai_explanation.strip():
+        return latest.ai_explanation.strip()
+    ordered = sorted(
+        incident.alerts,
+        key=lambda a: (aware(a.horodatage), aware(a.created_at)),
+        reverse=True,
+    )
+    for alert in ordered:
+        if isinstance(alert.ai_explanation, str) and alert.ai_explanation.strip():
+            return alert.ai_explanation.strip()
+    explanation = f"Score d'anomalie IA : {score_100}/100."
+    if incident.ai_risk_summary:
+        explanation += f" {incident.ai_risk_summary}."
+    return explanation
 
 
 def incident_score(incident: Incident) -> int:
@@ -332,20 +394,14 @@ def _timeline(incident: Incident) -> list[UITimelineEvent]:
 def to_ui_incident_detail(db: Session, incident: Incident) -> UIIncidentDetail:
     base = to_ui_incident(incident)
     users = db.scalars(select(User).where(User.is_active.is_(True)).order_by(User.full_name)).all()
-    if _has_ai_score(incident):
-        explanation = f"Score d'anomalie IA : {base.anomaly_score}/100."
-        if incident.ai_risk_summary:
-            explanation += f" {incident.ai_risk_summary}."
-    else:
-        explanation = "Aucun score IA disponible : le service IA n'est pas configuré ou n'a pas répondu."
     return UIIncidentDetail(
         **base.model_dump(),
         allowed_actions=allowed_actions(db, incident),
         assignable_to=[u.full_name for u in users],
-        anomaly_factors=[],  # le service IA ne fournit pas encore le détail des facteurs
+        anomaly_factors=_extract_ui_factors(incident),
         resource_context=_resource_context(incident),
         timeline=_timeline(incident),
-        anomaly_explanation=explanation,
+        anomaly_explanation=_extract_ui_explanation(incident, base.anomaly_score),
     )
 
 
@@ -628,4 +684,96 @@ def build_stats(db: Session, days: int) -> UIDashboardStats:
 
 def to_ui_user(user: User) -> UIUser:
     return UIUser(username=user.username, display_name=user.full_name, role=ROLE_TO_UI.get(user.role, "analyst"))  # type: ignore[arg-type]
+
+
+# --------------------------------------------------------------------------- politiques de réponse
+
+
+def to_ui_policy(policy: ResponsePolicy | PolicyRead) -> UIPolicy:
+    min_crit = policy.min_criticite.value if hasattr(policy.min_criticite, "value") else policy.min_criticite
+    risk_val = policy.risk_level.value if hasattr(policy.risk_level, "value") else policy.risk_level
+    return UIPolicy(
+        id=policy.id,
+        name=policy.name,
+        description=policy.description,
+        is_active=policy.is_active,
+        priority=policy.priority,
+        match_source=policy.match_source,  # type: ignore[arg-type]
+        match_event_type=policy.match_event_type,
+        min_severity=SEVERITY_TO_UI.get(min_crit, "medium"),  # type: ignore[arg-type]
+        action_type=policy.action_type,
+        shuffle_workflow_id=policy.shuffle_workflow_id,
+        risk_level=RISK_TO_UI.get(risk_val, "medium"),  # type: ignore[arg-type]
+        requires_approval=policy.requires_approval,
+        verification_check=policy.verification_check,
+        created_at=aware(policy.created_at),
+        updated_at=aware(policy.updated_at),
+    )
+
+
+def list_ui_policies(db: Session) -> list[UIPolicy]:
+    rows = db.scalars(select(ResponsePolicy).order_by(ResponsePolicy.priority.asc(), ResponsePolicy.name.asc())).all()
+    return [to_ui_policy(p) for p in rows]
+
+
+def create_ui_policy(db: Session, payload: UIPolicyCreate, admin_user: User) -> UIPolicy:
+    business_payload = PolicyCreate(
+        name=payload.name.strip(),
+        description=payload.description.strip(),
+        is_active=payload.is_active,
+        priority=payload.priority,
+        match_source=AlertSource(payload.match_source) if payload.match_source else None,
+        match_event_type=payload.match_event_type.strip() if payload.match_event_type and payload.match_event_type.strip() else None,
+        min_criticite=Severity(UI_SEVERITY_TO_BACKEND[payload.min_severity]),
+        action_type=payload.action_type.strip(),
+        shuffle_workflow_id=payload.shuffle_workflow_id.strip(),
+        risk_level=RISK_TO_BACKEND[payload.risk_level],
+        requires_approval=payload.requires_approval,
+        verification_check=payload.verification_check.strip() or "confirm_remediation_effect",
+    )
+    created = business_create_policy(business_payload, db=db, admin_user=admin_user)
+    return to_ui_policy(created)
+
+
+def update_ui_policy(db: Session, policy_id: str, payload: UIPolicyUpdate, admin_user: User) -> UIPolicy:
+    raw = payload.model_dump(exclude_unset=True)
+    translated: dict[str, Any] = {}
+    if "name" in raw and raw["name"] is not None:
+        cleaned_name = raw["name"].strip()
+        dup = db.scalar(
+            select(ResponsePolicy).where(ResponsePolicy.name == cleaned_name, ResponsePolicy.id != policy_id)
+        )
+        if dup is not None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Une politique porte déjà ce nom.")
+        translated["name"] = cleaned_name
+    if "description" in raw and raw["description"] is not None:
+        translated["description"] = raw["description"].strip()
+    if "is_active" in raw:
+        translated["is_active"] = raw["is_active"]
+    if "priority" in raw:
+        translated["priority"] = raw["priority"]
+    if "match_source" in raw:
+        translated["match_source"] = AlertSource(raw["match_source"]) if raw["match_source"] else None
+    if "match_event_type" in raw:
+        evt = raw["match_event_type"]
+        translated["match_event_type"] = evt.strip() if isinstance(evt, str) and evt.strip() else None
+    if "min_severity" in raw and raw["min_severity"] is not None:
+        translated["min_criticite"] = Severity(UI_SEVERITY_TO_BACKEND[raw["min_severity"]])
+    if "action_type" in raw and raw["action_type"] is not None:
+        translated["action_type"] = raw["action_type"].strip()
+    if "shuffle_workflow_id" in raw and raw["shuffle_workflow_id"] is not None:
+        translated["shuffle_workflow_id"] = raw["shuffle_workflow_id"].strip()
+    if "risk_level" in raw and raw["risk_level"] is not None:
+        translated["risk_level"] = RISK_TO_BACKEND[raw["risk_level"]]
+    if "requires_approval" in raw:
+        translated["requires_approval"] = raw["requires_approval"]
+    if "verification_check" in raw and raw["verification_check"] is not None:
+        translated["verification_check"] = raw["verification_check"].strip()
+
+    updated = business_update_policy(policy_id, PolicyUpdate(**translated), db=db, admin_user=admin_user)
+    return to_ui_policy(updated)
+
+
+def delete_ui_policy(db: Session, policy_id: str, admin_user: User) -> None:
+    business_delete_policy(policy_id, db=db, admin_user=admin_user)
 

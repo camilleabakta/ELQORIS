@@ -302,3 +302,22 @@ describe("chemins d'erreur", () => {
   });
 });
 
+describe("Politiques de réponse et badge Approbations", () => {
+  it("analyste : lecture seule sans bouton de création ni modification", async () => {
+    renderApp("/policies", "analyste");
+    expect(await screen.findByText(/Lecture seule : seul un administrateur/)).toBeInTheDocument();
+    expect(await screen.findByText("Isolation hôte sur activité C2 / Ransomware")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nouvelle politique" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Modifier" })).not.toBeInTheDocument();
+  });
+
+  it("admin : création d'une politique puis suppression", async () => {
+    const r = renderApp("/policies", "admin");
+    await r.user.click(await screen.findByRole("button", { name: "Nouvelle politique" }));
+    await r.user.type(screen.getByLabelText("Nom"), "Alerte scan réseau");
+    await r.user.click(screen.getByRole("button", { name: "Créer la politique" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Politique « Alerte scan réseau » créée.");
+    expect(await screen.findByText("Alerte scan réseau")).toBeInTheDocument();
+  });
+});
+

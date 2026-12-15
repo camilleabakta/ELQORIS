@@ -1,4 +1,6 @@
+from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Any
 
 import httpx
 from sqlalchemy import func, select
@@ -25,11 +27,42 @@ def build_correlation_key(ressource_concernee: str, type_evenement: str) -> str:
     return f"{ressource_concernee.strip().lower()}::{type_evenement.strip().lower()}"
 
 
-def _fetch_ai_anomaly_score(payload: NormalizedAlertCreate) -> float | None:
+@dataclass(frozen=True)
+class AIAnalysisResult:
+    score: float | None = None
+    factors: list[dict[str, Any]] | None = None
+    explanation: str | None = None
+
+
+def _parse_ai_factors(raw_factors: Any) -> list[dict[str, Any]] | None:
+    if not isinstance(raw_factors, list):
+        return None
+    parsed: list[dict[str, Any]] = []
+    for item in raw_factors:
+        if not isinstance(item, dict):
+            continue
+        label = item.get("label")
+        contribution = item.get("contribution")
+        if (
+            isinstance(label, str)
+            and label.strip()
+            and isinstance(contribution, (int, float))
+            and not isinstance(contribution, bool)
+        ):
+            parsed.append(
+                {
+                    "label": label.strip(),
+                    "contribution": max(0, min(100, round(float(contribution)))),
+                }
+            )
+    return parsed
+
+
+def _fetch_ai_analysis(payload: NormalizedAlertCreate) -> AIAnalysisResult:
     """Appelle le microservice IA (F7) s'il est configuré ; dégradation gracieuse sinon."""
     settings = get_settings()
     if not settings.AI_SERVICE_URL:
-        return None
+        return AIAnalysisResult()
     try:
         resp = httpx.post(
             f"{settings.AI_SERVICE_URL.rstrip('/')}/score",
@@ -38,10 +71,22 @@ def _fetch_ai_anomaly_score(payload: NormalizedAlertCreate) -> float | None:
         )
         resp.raise_for_status()
         data = resp.json()
-        score = data.get("anomaly_score")
-        return float(score) if score is not None else None
+        if not isinstance(data, dict):
+            return AIAnalysisResult()
+        raw_score = data.get("anomaly_score")
+        score = float(raw_score) if raw_score is not None else None
+        factors = _parse_ai_factors(data.get("factors"))
+        raw_explanation = data.get("explanation")
+        raw_remediation = data.get("remediation")
+        explanation_parts: list[str] = []
+        if isinstance(raw_explanation, str) and raw_explanation.strip():
+            explanation_parts.append(raw_explanation.strip())
+        if isinstance(raw_remediation, str) and raw_remediation.strip():
+            explanation_parts.append(f"Recommandation : {raw_remediation.strip()}")
+        explanation = "\n\n".join(explanation_parts) if explanation_parts else None
+        return AIAnalysisResult(score=score, factors=factors, explanation=explanation)
     except Exception:
-        return None
+        return AIAnalysisResult()
 
 
 def _classify_volume_severity(current_criticite: str, alert_count: int) -> str:
@@ -67,7 +112,7 @@ def ingest_and_correlate_alert(
     settings = get_settings()
     alert_ts = _ensure_utc(payload.horodatage)
     corr_key = build_correlation_key(payload.ressource_concernee, payload.type_evenement)
-    ai_score = _fetch_ai_anomaly_score(payload)
+    ai_result = _fetch_ai_analysis(payload)
 
     alert = Alert(
         source=payload.source.value,
@@ -77,7 +122,9 @@ def ingest_and_correlate_alert(
         criticite=payload.criticite.value,
         donnees_brutes=payload.donnees_brutes,
         correlation_key=corr_key,
-        ai_anomaly_score=ai_score,
+        ai_anomaly_score=ai_result.score,
+        ai_factors=ai_result.factors,
+        ai_explanation=ai_result.explanation,
     )
     db.add(alert)
     db.flush()
@@ -128,7 +175,10 @@ def ingest_and_correlate_alert(
             type_evenement=payload.type_evenement,
             correlation_key=corr_key,
             alert_count=1,
-            ai_risk_summary=f"Score IA initial : {ai_score:.2f}" if ai_score is not None else None,
+            ai_risk_summary=(
+                ai_result.explanation
+                or (f"Score IA initial : {ai_result.score:.2f}" if ai_result.score is not None else None)
+            ),
         )
         db.add(matched_incident)
         db.flush()
@@ -163,8 +213,10 @@ def ingest_and_correlate_alert(
         new_criticite = _classify_volume_severity(new_criticite, matched_incident.alert_count)
         matched_incident.criticite = new_criticite
         matched_incident.updated_at = datetime.now(timezone.utc)
-        if ai_score is not None:
-            matched_incident.ai_risk_summary = f"Dernier score IA : {ai_score:.2f}"
+        if ai_result.explanation:
+            matched_incident.ai_risk_summary = ai_result.explanation
+        elif ai_result.score is not None:
+            matched_incident.ai_risk_summary = f"Dernier score IA : {ai_result.score:.2f}"
 
         if new_criticite != old_criticite:
             db.add(

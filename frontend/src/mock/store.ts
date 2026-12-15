@@ -2,6 +2,7 @@ import type {
   Alert, AllowedAction, ApprovalDecision, DashboardStats, ApprovalRequest, ApprovalStatus, RiskLevel, AnomalyFactor, AuditEntry, Incident, IncidentActionRequest, IncidentDetail,
   IncidentStatus, ResourceContext, Severity, TimelineEvent,
 } from "../api/generated/model";
+import type { ResponsePolicy } from "../api/policies";
 import { bandOf, buildIncidents, MOCK_NOW } from "./incidents";
 
 // ATTENTION : tout ce fichier SIMULE le backend (machine d'états, approbation requise, audit).
@@ -129,12 +130,13 @@ function factorsFor(i: Incident): AnomalyFactor[] {
 function explanationFor(i: Incident, f: AnomalyFactor[]): string {
   const lead = { high: "Comportement très inhabituel pour cette ressource.", moderate: "Comportement en partie inhabituel.", low: "Comportement proche de la normale." }[i.anomaly_band];
   const top = f.slice(0, 2).map((x) => `« ${x.label.toLowerCase()} » (${x.contribution} %)`).join(" et ");
-  return `${lead} Le score vient surtout de ${top}.`;
+  return `${lead} Le score vient surtout de ${top}.\n\nRecommandation : Qualifier l'activité sur ${i.resource} et vérifier les indicateurs associés avant confinement.`;
 }
 
 // Tests : remet le « backend » simulé dans son état initial.
 export function resetStore() {
   db.splice(0, db.length, ...buildIncidents());
+  mockPolicies.splice(0, mockPolicies.length, ...INITIAL_POLICIES.map((p) => ({ ...p })));
   extraAudit.clear();
   extraTimeline.clear();
 }
@@ -255,3 +257,42 @@ export function statsFor(days: number): DashboardStats {
     recent: [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5),
   };
 }
+
+const INITIAL_POLICIES: ResponsePolicy[] = [
+  {
+    id: "pol-1",
+    name: "Isolation hôte sur activité C2 / Ransomware",
+    description: "Isole la machine compromise via EDR/Shuffle ; approbation administrateur obligatoire.",
+    is_active: true,
+    priority: 5,
+    match_source: null,
+    match_event_type: "c2_communication",
+    min_severity: "high",
+    action_type: "isolate_host",
+    shuffle_workflow_id: "wf-isolate-endpoint",
+    risk_level: "high",
+    requires_approval: true,
+    verification_check: "Vérifier l'isolation réseau effective de l'hôte concerné",
+    created_at: new Date(MOCK_NOW - 10 * DAY).toISOString(),
+    updated_at: new Date(MOCK_NOW - 10 * DAY).toISOString(),
+  },
+  {
+    id: "pol-2",
+    name: "Blocage IP automatique sur brute-force SSH",
+    description: "Bloque l'IP source via Shuffle sur alerte Wazuh ssh_brute_force de criticité moyenne ou plus.",
+    is_active: true,
+    priority: 10,
+    match_source: "wazuh",
+    match_event_type: "ssh_brute_force",
+    min_severity: "medium",
+    action_type: "block_source_ip",
+    shuffle_workflow_id: "wf-block-ip-firewall",
+    risk_level: "low",
+    requires_approval: false,
+    verification_check: "Vérifier que l'IP source est présente dans la liste de blocage pare-feu",
+    created_at: new Date(MOCK_NOW - 10 * DAY).toISOString(),
+    updated_at: new Date(MOCK_NOW - 10 * DAY).toISOString(),
+  },
+];
+
+export const mockPolicies: ResponsePolicy[] = INITIAL_POLICIES.map((p) => ({ ...p }));

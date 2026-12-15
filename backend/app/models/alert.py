@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import DateTime, Float, ForeignKey, Index, JSON, String
+from sqlalchemy import DateTime, Float, ForeignKey, Index, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -29,6 +29,8 @@ class Alert(Base):
     donnees_brutes: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     correlation_key: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     ai_anomaly_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ai_factors: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    ai_explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     incident_id: Mapped[str | None] = mapped_column(
         String(36),
